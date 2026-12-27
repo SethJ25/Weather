@@ -13,7 +13,7 @@
 #app{max-width:400px;margin:0 auto;padding:12px 16px 84px}
 button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
 button{cursor:pointer}button[aria-pressed=true]{border-color:var(--on);color:var(--on)}
-input[type=range]{padding:0;border:0;width:100%}svg{display:block;width:100%}
+input[type=range]{padding:0;border:0;width:100%}svg:not(.leaflet-zoom-animated){display:block;width:100%}
 .top,.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .row{padding:9px 0;border-bottom:1px solid var(--line)}
 .dim{color:var(--dim);font-size:13px}h1{font-size:26px;font-weight:500;text-align:center;margin:8px 0}
@@ -36,6 +36,12 @@ nav{padding-bottom:env(safe-area-inset-bottom);z-index:1000}
 .map{height:340px;border-radius:8px;isolation:isolate}
 .tag{background:#5E5E5E;color:#fff;border-radius:10px;padding:2px 7px;font:12px system-ui;white-space:nowrap;display:inline-block}
 .err{border-color:#c0392b}
+body.radar{--bg:#111418;--card:#1c222b;--ink:#eee;--dim:#aab2bd;--line:#333c48;--on:#6aa9ff;color-scheme:dark}
+.full{position:fixed;inset:0;background:#111418;isolation:isolate}
+.dk{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9)}
+.over{position:fixed;left:12px;right:12px;max-width:376px;margin-left:auto;margin-right:auto;z-index:500}
+body.radar .leaflet-bottom{bottom:calc(215px + env(safe-area-inset-bottom))}
+body.radar .leaflet-control-attribution{background:#1c222bcc;color:#aab2bd}body.radar .leaflet-control-attribution a{color:#aab2bd}
 </style></head><body>
 <div id="app"></div><nav id="nav"></nav>
 <script>
@@ -166,7 +172,7 @@ return top_()+(alerts&&alerts[0]?`<div class="alert" data-go="Alerts" style="bor
 `<div class="card"><div class="dim">Today's outlook</div>${outlook()}<div class="top dim"><span>High ${Math.round(d.temperature_2m_max[di])}° · Low ${Math.round(d.temperature_2m_min[di])}°</span><span>Precip ${d.precipitation_probability_max[di]??'–'}%</span></div></div>
 <div class="card" style="display:flex;overflow-x:auto;gap:18px;text-align:center">${h.time.slice(i,i+24).map((t,k)=>`<div><div class="dim" style="white-space:nowrap">${k?hr(t):'Now'}</div>${I(ICON[condOf(h.weather_code[i+k],h.is_day[i+k],h.wind_gusts_10m[i+k])])}<div>${k?Math.round(h.temperature_2m[i+k]):temp()}°</div></div>`).join('')}</div>
 <div class="card"><div class="dim">5-day forecast</div>${dayRows(0,5)}</div><div class="dim" style="text-align:center">Updated ${new Date(loaded).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</div>`},
-Radar:()=>top_()+`<h1>Radar</h1><div class="card"><div id="map" class="map"></div><div class="top" style="margin-top:8px"><button id="play" aria-label="Play or pause">${I('player-play')}</button><label for="time" hidden>Radar time</label><input type="range" id="time" min="0" max="${cfg.layers.future?13:5}" value="5"></div><div id="when" class="dim" style="text-align:center">Now</div><div id="note" class="dim"></div></div><div class="card"><div class="dim">Layers</div>${[['radar','Radar'],['future','Future radar'],['tracks','Storm tracks'],['snow','Snow: fallen / forecast (in)'],['areas','Alert areas']].map(a=>check('L_'+a[0],a[1],cfg.layers[a[0]])).join('')}</div>`,
+Radar:()=>`<div id="map" class="full"></div><div class="over" style="top:calc(10px + env(safe-area-inset-top))">${top_()}<div class="top" style="justify-content:flex-end;margin-top:8px"><button id="lay" aria-expanded="false">${I('stack-2')} Layers</button></div><div id="panel" class="card" hidden>${[['radar','Radar'],['future','Future radar'],['tracks','Storm tracks'],['snow','Snow: fallen / forecast (in)'],['areas','Alert areas']].map(a=>check('L_'+a[0],a[1],cfg.layers[a[0]])).join('')}</div></div><div class="over card" style="bottom:calc(68px + env(safe-area-inset-bottom));margin:0"><div class="top"><button id="play" aria-label="Play or pause">${I('player-play')}</button><label for="time" hidden>Radar time</label><input type="range" id="time" min="0" max="${cfg.layers.future?13:5}" value="5"></div><div id="when" class="dim" style="text-align:center">Now</div><div id="note" class="dim"></div></div>`,
 Storms:()=>top_()+`<h1>Storms</h1><div class="card"><div id="map" class="map" style="height:260px"></div><div id="cap" aria-live="polite" style="margin-top:8px">Tap Play story to tour the upcoming storms.</div><div class="top" style="margin-top:8px"><button id="back">Back</button><button id="story">Play story</button><button id="next">Next</button></div><div class="dim">Tracks follow the center of forecast precipitation on a coarse grid. They are estimates, not official tracks.</div></div>${stormCards()}<div class="dim">Reliability is this app's own estimate (days away and model agreement), not an official rating.</div>`,
 Forecast:()=>top_()+`<h1>Forecast</h1><div class="card">${dayRows(0,7)}</div><div class="card"><div class="dim">Days 8–14 · low confidence</div>${dayRows(7,14)}</div><div class="card"><div class="dim">Possible storms</div>${upcoming().map(s=>`<div class="row"><span>${day(s.start)} · ${s.kind}</span><button data-go="Storms">Track</button></div>`).join('')||'None in the forecast.'}</div>`,
 Alerts:()=>top_()+'<h1>Alerts</h1>'+alertCards()+'<div class="dim">National Weather Service alerts, US only.</div>',
@@ -179,7 +185,7 @@ $('list').innerHTML=(found.length?'<div class="dim">Results</div>'+found.map((p,
 const IEM='https://mesonet.agron.iastate.edu';
 let init=null;
 async function hrrrInit(){if(init&&Date.now()-init.got<9e5)return init.t;let t;try{t=Date.parse((await getJSON(IEM+'/data/gis/images/4326/hrrr/refd_1080.json')).model_init_utc)/1000}catch(e){}if(!t)t=Math.floor(now()/HR-2)*HR;init={t,got:Date.now()};return t}
-function baseMap(z){map=L.map('map',{zoomControl:false}).setView([loc.lat,loc.lon],z);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:12,attribution:'© OpenStreetMap'}).addTo(map);L.circleMarker([loc.lat,loc.lon],{radius:6,color:'#fff',fillColor:'#E24B4A',fillOpacity:1}).addTo(map)}
+function baseMap(z){map=L.map('map',{zoomControl:false}).setView([loc.lat,loc.lon],z);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:12,className:'dk',attribution:'© OpenStreetMap'}).addTo(map);L.circleMarker([loc.lat,loc.lon],{radius:6,color:'#fff',fillColor:'#E24B4A',fillOpacity:1}).addTo(map)}
 let frames={};
 async function showFrame(n){const m=map,el=$('time');if(!el)return;frame=n;el.value=n;const min=n<=5?(n-5)*10:(n-5)*15;
 $('when').textContent=min==0?'Now':min<0?`${-min} min ago`:`Forecast · in ${min} min`;
@@ -206,7 +212,7 @@ $('cap').innerHTML=`<b style="font-weight:500">${story+1} of ${u.length}: ${day(
 try{const p=(await loadTracks()).of(s);if(m!=map||u[story]!=s)return;line?.remove();if(p.length){const c=p.reduce((a,b)=>b.t<=s.start?b:a,p[0]);line=L.layerGroup([L.polyline(p.map(x=>x.p),{color:'#EF9F27',weight:4,dashArray:'7 5'}),L.circle(c.p,{radius:120000,color:'#378ADD',fillOpacity:.3})]).addTo(m);m.flyTo(c.p,5)}else m.flyTo([loc.lat,loc.lon],6)}catch(e){$('cap').insertAdjacentHTML('beforeend','<div class="dim">Track unavailable.</div>')}}
 const stop=()=>{clearInterval(timer);timer=0};
 
-function draw(){stop();const y=scrollY;if(map){map.remove();map=null;frames={};L_={};line=null}
+function draw(){stop();const y=scrollY;document.body.classList.toggle('radar',page=='Radar');if(map){map.remove();map=null;frames={};L_={};line=null}
 const needs=!['Places','Settings'].includes(page);
 $('app').innerHTML=(err&&needs?`<div class="card err">${err}<div style="margin-top:8px"><button id="retry">Retry</button></div></div>`:'')+(needs&&!D0?top_()+(err?'':'<h1>Loading…</h1><div class="dim" style="text-align:center">Allow location when asked, or choose a place.</div>'):PAGES[page]());
 $('nav').innerHTML=[['Now','temperature'],['Radar','radar'],['Storms','cloud-storm'],['Forecast','calendar'],['Alerts','alert-triangle']].map(a=>`<button data-go="${a[0]}" aria-pressed="${page==a[0]}">${I(a[1])}${a[0]}</button>`).join('');
@@ -218,6 +224,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 if(d.go)go(d.go);
 else if(d.pick){if(d.pick=='gps')return pick(null);const[s,i]=d.pick.split(':');pick((s=='f'?found:cfg.saved)[i])}
 else if(d.star){const[s,i]=d.star.split(':'),p=(s=='f'?found:cfg.saved)[i];cfg.saved=cfg.saved.some(x=>x.name==p.name)?cfg.saved.filter(x=>x.name!=p.name):[...cfg.saved,p];save();list()}
+else if(b.id=='lay'){const p=$('panel');p.hidden=!p.hidden;b.setAttribute('aria-expanded',!p.hidden)}
 else if(b.id=='retry')loc?load():locate();
 else if(b.id=='play'){if(timer){stop();b.innerHTML=I('player-play')}else{b.innerHTML=I('player-pause');timer=setInterval(()=>showFrame(frame>=+$('time').max?0:frame+1),900)}}
 else if(b.id=='story'){if(timer){stop();b.textContent='Play story'}else{b.textContent='Pause';tell(story);timer=setInterval(()=>tell(story+1),6000)}}
