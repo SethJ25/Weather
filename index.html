@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Weather app simulation</title>
+<meta name="claude:search" content="A tappable simulation of a phone weather app using made-up data. It has current conditions over an animated seasonal scene, radar with a timeline and layers, storm tracks, forecasts, color-coded alerts, saved places and settings.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<style>
+:root{--bg:#f3f3f1;--card:#fff;--ink:#1b1b1b;--dim:#666;--line:#ddd;--on:#2a6fc9}
+@media(prefers-color-scheme:dark){:root{--bg:#141414;--card:#1f1f1f;--ink:#eee;--dim:#a5a5a5;--line:#383838;--on:#6aa9ff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+#app{max-width:400px;margin:0 auto;padding:12px 16px 84px}
+button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+button{cursor:pointer}button[aria-pressed=true]{border-color:var(--on);color:var(--on)}
+input[type=range]{padding:0;border:0;width:100%}svg{display:block;width:100%}
+.top,.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.row{padding:9px 0;border-bottom:1px solid var(--line)}
+.dim{color:var(--dim);font-size:13px}h1{font-size:26px;font-weight:500;text-align:center;margin:8px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center}
+nav button{border:0;flex:1;max-width:80px;font-size:11px;padding:8px 2px;color:var(--dim)}nav button i{font-size:22px;display:block}nav button[aria-pressed=true]{color:var(--ink)}
+.bar{height:5px;background:var(--line);border-radius:3px;margin:6px 0}.bar div{height:5px;border-radius:3px}
+.alert{border-left:6px solid;border-radius:0;padding:4px 10px;margin:8px 0;cursor:default}
+.ch{animation:u 2.5s linear infinite}@keyframes u{to{transform:translate(18px,-14.4px)}}
+.sm{animation:k 3s linear infinite}@keyframes k{from{opacity:.8}to{transform:translate(10px,-28px);opacity:0}}
+.wt{animation:r 2.5s ease-in-out infinite alternate}@keyframes r{to{transform:translateX(6px)}}
+.fl{animation:f 4s linear infinite}@keyframes f{from{transform:translate(0,0)}to{transform:translate(12px,300px)}}
+.spin{animation:sp 12s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.z{animation:z 3s infinite}@keyframes z{0%,45%,55%,100%{opacity:0}50%,60%{opacity:1}}
+.wd{stroke-dasharray:50 30;animation:w 1.2s linear infinite}@keyframes w{to{stroke-dashoffset:-80}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<div id="app"></div><nav id="nav"></nav>
+<script>
+const $=id=>document.getElementById(id),I=n=>`<i class="ti ti-${n}" aria-hidden="true"></i>`;
+let st={page:'Now',season:'Winter',cond:'snow',amt:3,ski:true,scene:true,pile:true,anim:true,place:'Current location',saved:['Detroit, MI','Traverse City, MI'],time:0,story:0,layers:{radar:true,future:true,tracks:false,snow:false,areas:false}};
+try{Object.assign(st,JSON.parse(localStorage.getItem('wxsim')||'{}'))}catch(e){}
+if(window.claude?.hot?.data)Object.assign(st,window.claude.hot.data);
+const save=()=>{try{localStorage.setItem('wxsim',JSON.stringify(st))}catch(e){}};
+window.claude?.hot?.snapshot?.(()=>st);
+let timer=0;const stop=()=>{clearInterval(timer);timer=0};
+const PLACES={'Current location':0,'Detroit, MI':1,'Traverse City, MI':-4,'Chicago, IL':2,'Marquette, MI':-9,'Grand Rapids, MI':-1,'Cleveland, OH':3};
+const ZIP={'Detroit, MI':'48226','Traverse City, MI':'49684','Chicago, IL':'60601','Marquette, MI':'49855','Grand Rapids, MI':'49503','Cleveland, OH':'44113'};
+const COND={snow:['Light snow',31,'Light snow through the afternoon, ending around 7 PM. About 1–3 inches, with slippery roads.'],rain:['Rain',48,'Steady rain through the afternoon. Allow extra travel time.'],storm:['Thunderstorms',76,'Strong storms are possible this afternoon with heavy rain and gusty wind.'],sunny:['Sunny',72,'Dry and bright all day.'],night:['Clear night',55,'Clear and calm overnight.'],cloudy:['Cloudy',45,'Mostly cloudy, staying dry.'],fog:['Fog',39,'Low visibility this morning, improving by midday.'],wind:['Windy',41,'Gusts up to 35 mph this afternoon.']};
+const BY={Winter:['snow','cloudy','night','fog','wind'],Spring:['rain','sunny','storm','cloudy','fog','wind','night'],Summer:['sunny','storm','rain','night','cloudy','wind'],Fall:['rain','cloudy','sunny','fog','wind','night','storm']};
+const ADJ={Winter:-6,Spring:0,Summer:6,Fall:-3};
+const R=(x,y,a,c,f)=>`<rect x="${x}" y="${y}" width="${a}" height="${c}" fill="${f}"/>`,D=(d,f)=>`<path d="${d}" fill="${f}"/>`,O=(x,y,r,f)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`;
+const temp=()=>COND[st.cond][1]+(['snow'].includes(st.cond)?0:ADJ[st.season])+(PLACES[st.place]||0);
+
+function hero(){
+const S=st.season,w=S=='Winter',c=st.cond,run=w&&st.ski,night=c=='night',grey=['snow','rain','storm','cloudy','fog'].includes(c);
+const C={Winter:['#B5D4F4','#E6F1FB','#FFFFFF','#CFE0F0'],Spring:['#A9D3F5','#97C459','#B5D67F','#97C459'],Summer:['#85C0F0','#6F9F2C','#8CBB48','#3B6D11'],Fall:['#F0D5C4','#B9822A','#D9A23F','#D85A30']}[S];
+const sky=night?'#26304F':grey?'#B4C2D3':C[0];
+let h=R(0,50,260,180,sky);
+if(st.scene){
+const M={Winter:['#F4F7FB','#FFFFFF','#E4ECF6',[]],Spring:['#8DBB62','#A6CE74','#8FBA60',['#C0DD97','#ED93B1','#639922']],Summer:['#3F7A2A','#4F8F2F','#3F7A24',['#27500A','#639922','#3B6D11']],Fall:['#A8622A','#C07A2C','#A5621F',['#D85A30','#EF9F27','#A32D2D']]}[S];
+const pine=(x,y)=>R(x-1.5,y,3,5,'#633806')+D(`M${x} ${y-24}l7 10h-3l7 8h-3l6 7h-28l6-7h-3l7-8h-3Z`,'#27500A')+(w?D(`M${x} ${y-24}l5 7l-5-2l-5 2Z`,'#fff'):'');
+if(night)h+=O(235,68,10,'#FAEEDA')+[[20,62],[60,80],[100,58],[170,70],[252,100]].map(p=>O(...p,1.4,'#fff')).join('');else if(!grey)h+=O(235,68,S=='Summer'?13:10,w?'#FAEEDA':'#FAC775');
+const hills=D('M-30 158C5 158 15 94 50 94S100 158 135 158Z',M[0])+D('M140 158C175 158 180 88 218 88S260 158 295 158Z',M[0])+D('M25 160C60 160 85 62 130 62S200 160 240 160Z',M[1])+D('M130 62C175 62 200 160 240 160H185C175 115 158 72 130 62Z',M[2]);
+h+=hills;
+if(!w){let z=3,d='';const q=()=>(z=(z*16807)%2147483647)/2147483647;for(let i=0;i<260;i++)d+=O(q()*260,66+q()*90,2+q()*2,M[3][i%3]);h+=`<clipPath id="hc">${hills.replace(/fill="[^"]*"/g,'')}</clipPath><g clip-path="url(#hc)">${d}</g>`}
+h+=D('M0 150Q60 128 130 148T260 138V230H0Z',C[1]);
+[[14,148],[30,154],[108,148],[122,154],[246,142]].forEach(p=>h+=pine(...p));
+h+='<path d="M50 138L140 66" stroke="#2C2C2C" fill="none"/><path d="M50 138v18M95 102v34M140 66v30" stroke="#2C2C2C" stroke-width="2.5"/>'+R(40,148,18,12,'#993C1D')+D('M38 148l11-8l11 8Z','#444');
+for(let i=0;i<5;i++)h+=`<g transform="translate(${i*18} ${-i*14.4})"><g class="ch" style="animation-play-state:${run?'running':'paused'}"><path d="M50 138v9" stroke="#2C2C2C"/>${R(45,151,11,5,'#A32D2D')}</g></g>`;
+h+=D('M0 170Q80 156 170 174T260 168V230H0Z',C[2]);
+if(S=='Summer')h+=D('M0 171Q75 163 146 176Q232 195 178 218Q110 236 0 229Z','#FAC775');
+h+=D('M0 178Q70 170 140 182Q214 196 170 212Q110 228 0 222Z',w?'#B5D4F4':'#378ADD');
+h+=w?'<path d="M15 204l34-9m26 16l44-12m-70 18l26-4" stroke="#fff" fill="none"/>':'<path class="wt" d="M15 196q5-4 10 0t10 0M85 212q5-4 10 0t10 0M140 194q5-4 10 0t10 0" stroke="#fff" fill="none"/>';
+if(S=='Summer')h+=`<g class="wt">${D('M76 196h36l-7 8h-22Z','#993C1D')+D('M94 168v27h-16Z','#fff')}</g><path d="M202 187v26" stroke="#5E5E5E" stroke-width="2"/>`+D('M188 190q14-18 28 0Z','#D85A30');
+h+=R(246,165,4,18,'#633806')+(w?'<path d="M248 170l-10-12M248 167l8-13M248 165v-14" stroke="#633806" stroke-width="2"/>':O(248,157,11,C[3])+O(239,164,8,C[3])+O(255,164,8,C[3]));
+h+='<g transform="translate(200 176) scale(.55) translate(-200 -176)">'+R(172,142,56,34,'#854F0B')+[148,154,160,166,172].map(y=>R(172,y,56,1,'#633806')).join('')+R(210,113,9,20,'#5E5E5E')+D('M164 145L200 115L236 145Z',w?'#fff':'#712B13')+'<path d="M164 145L200 115L236 145" stroke="#712B13" stroke-width="3" fill="none"/>'+[178,210].map(x=>R(x,150,13,12,w||S=='Fall'||night?'#FAC775':'#B5D4F4')+R(x+6,150,1,12,'#412402')).join('')+R(195,154,11,22,'#412402')+((w||S=='Fall')?[0,1,2].map(i=>`<g class="sm" style="animation-delay:-${i}s">${O(214,108,5,'#B3B3B3')}</g>`).join(''):'')+'</g>';
+if(w)h+=O(236,212,9,'#E6F1FB')+O(236,199,6,'#E6F1FB')+O(234,198,1,'#000')+O(238,198,1,'#000')+D('M236 200l8 2l-8 1Z','#D85A30');
+if(S=='Spring')h+=[[10,165],[196,224],[226,194],[240,216]].map(p=>O(...p,3,'#ED93B1')+O(...p,1,'#FAC775')).join('');
+if(S=='Fall')h+=[[228,208],[242,214],[196,224]].map(p=>O(...p,6,'#D85A30')+R(p[0]-1,p[1]-8,2,3,'#3B6D11')).join('');
+}
+const drop=(n,f,sp,y0)=>{let o='';for(let i=0;i<n;i++)o+=`<g class="fl" style="animation-duration:${sp}s;animation-delay:-${(i*.37%sp).toFixed(2)}s">${f((i*47)%260,y0)}</g>`;return o};
+const fall=(y0,col)=>c=='snow'?drop(30,(x,y)=>O(x,y,2.2,col),6,y0):(c=='rain'||c=='storm')?drop(36,(x,y)=>`<path d="M${x} ${y}l-2 10" stroke="#2F6FB0" stroke-width="1.6"/>`,1.4,y0):'';
+let scene='';
+if(st.scene){if(st.anim)h+=fall(40,'#fff');scene=`<svg viewBox="0 50 260 180" style="width:86%;margin:8px auto 0;border-radius:12px" role="img" aria-label="${S} scene"><clipPath id="sc"><rect y="50" width="260" height="180" rx="12"/></clipPath><g clip-path="url(#sc)">${h}</g></svg>`}
+let x='';
+if(st.anim){
+const cloud=(cx,cy)=>`<g class="wt" fill="#9AA8B8">${O(cx,cy,9,'#9AA8B8')+O(cx+12,cy-5,12,'#9AA8B8')+O(cx+25,cy+1,8,'#9AA8B8')}</g>`;
+x+=fall(-12,'#85B7EB');
+if(['snow','rain','storm','cloudy'].includes(c))x+=cloud(16,30)+cloud(214,36);
+if(c=='sunny')x+=`<g class="spin" stroke="#EF9F27" stroke-width="3" stroke-linecap="round" style="transform-origin:36px 40px">${[0,45,90,135,180,225,270,315].map(d=>`<path d="M36 18v7" transform="rotate(${d} 36 40)"/>`).join('')}</g>`+O(36,40,11,'#EF9F27');
+if(night)x+=D('M36 26a15 15 0 1 0 12 22a13 13 0 0 1-12-22z','#7F77DD')+[[20,20],[70,30],[200,24],[232,50]].map((p,i)=>`<circle class="z" style="animation-delay:-${i*.7}s" cx="${p[0]}" cy="${p[1]}" r="2" fill="#7F77DD"/>`).join('');
+if(c=='storm')x+='<path class="z" d="M226 40l-10 18h8l-4 16l15-22h-8l6-12Z" fill="#EF9F27"/>';
+if(c=='fog')x+=[18,40,62,84].map((y,i)=>`<g class="wt" style="animation-delay:-${i}s"><rect x="-10" y="${y}" width="280" height="9" rx="4" fill="#9AA8B8" opacity=".35"/></g>`).join('');
+if(c=='wind')x+=[16,56,88].map((y,i)=>`<path class="wd" style="animation-delay:-${i*.4}s" d="M0 ${y}q60-12 130 0t130 0" stroke="#85A0B8" stroke-width="2.5" fill="none"/>`).join('');
+}
+if(st.pile&&(c=='snow'||c=='rain'||c=='storm')&&st.amt>0){const n=Math.min(st.amt,8)*2,y=100-n;x+=c=='snow'?D(`M0 100V${y+2}q32-6 65 0t65 0t65 0t65 0V100Z`,'#A9CBEF'):`<rect y="${y}" width="260" height="${n}" fill="#378ADD" opacity=".6"/>`}
+x+=`<text x="130" y="52" text-anchor="middle" font-size="42" fill="var(--ink)">${temp()}°</text><text x="130" y="74" text-anchor="middle" font-size="12" fill="var(--ink)">${COND[c][0]} · feels like ${temp()-(c=='snow'?7:1)}°</text>`;
+return `<svg viewBox="0 0 260 100" style="background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden" role="img" aria-label="${COND[c][0]}, ${temp()} degrees">${x}</svg>`+scene}
+
+const opt=(a,v)=>a.map(x=>`<option value="${x}"${x==v?' selected':''}>${COND[x]?COND[x][0]:x}</option>`).join('');
+const check=(id,l,v)=>`<label class="row" for="${id}">${l}<input type="checkbox" id="${id}"${v?' checked':''}></label>`;
+const head=t=>`<div class="top"><button data-go="Places">${I('map-pin')} ${st.place}</button><button data-go="Settings" aria-label="Settings">${I('settings')}</button></div><h1>${t}</h1>`;
+const ALERTS=[['Winter weather advisory','#7B68EE','Until 7 PM. 1–3 inches of snow and slippery roads.','cloud-snow'],['Winter storm watch','#4682B4','Saturday into Sunday. Heavy snow is possible.','eye'],['Wind advisory','#D2B48C','Tonight. Gusts up to 40 mph.','wind']];
+const banner=()=>{const a=st.cond=='snow'?ALERTS[0]:st.cond=='storm'?['Severe thunderstorm warning','#FFA500']:st.cond=='wind'?ALERTS[2]:0;return a?`<div class="alert" style="border-color:${a[1]}">${a[0]}</div>`:''};
+const STORMS=[['Today · light snow',90,'High','Already on radar. Slick roads this afternoon.','#3B6D11',60,120],['Tue, Dec 29 · rain and snow',65,'Medium','Timing still shifting. Slush, then icy spots overnight.','#B7791F',200,55],['Sat, Jan 2 · possible snowstorm',30,'Low','Six days out and models disagree. Travel could be difficult.','#C0392B',190,135]];
+
+const PAGES={
+Now:()=>`<div class="top"><button data-go="Places">${I('map-pin')} ${st.place}</button><button data-go="Settings" aria-label="Settings">${I('settings')}</button></div>${banner()}<div style="margin:8px 0">${hero()}</div>
+<div class="card"><div class="dim">Today's outlook</div>${COND[st.cond][2]}<div class="top dim"><span>High ${temp()+3}° · Low ${temp()-6}°</span><span>Precip ${({snow:80,rain:90,storm:70,cloudy:20,fog:10,wind:10,sunny:0,night:0})[st.cond]}%</span></div></div>
+<div class="card top" style="text-align:center">${['Now','1 PM','2 PM','3 PM','4 PM'].map((t,i)=>`<div><div class="dim">${t}</div><div>${I(({snow:'snowflake',rain:'cloud-rain',storm:'cloud-storm',sunny:'sun',night:'moon',cloudy:'cloud',fog:'mist',wind:'wind'})[st.cond])}</div>${temp()+[0,1,2,3,2][i]}°</div>`).join('')}</div>
+<div class="card"><div class="dim">5-day forecast</div>${[['Today','snowflake','80%',25,34],['Mon','cloud','20%',27,39],['Tue','cloud-rain','70%',33,44],['Wed','sun','0%',26,36],['Thu','sun','0%',22,33]].map(d=>`<div class="row"><span style="width:60px">${d[0]}</span>${I(d[1])}<span class="dim" style="width:40px">${d[2]}</span><span><span class="dim">${d[3]}°</span> ${d[4]}°</span></div>`).join('')}</div>
+<div class="card"><div class="dim">Simulation controls (not part of the app)</div>
+<div class="row"><label for="season">Season</label><select id="season">${opt(Object.keys(BY),st.season)}</select></div>
+<div class="row"><label for="cond">Weather</label><select id="cond">${opt(BY[st.season],st.cond)}</select></div>
+<label class="row" for="amt">Fallen this storm<input type="range" id="amt" min="0" max="8" value="${st.amt}" style="width:45%"></label>
+${check('ski','Good ski snow (winter)',st.ski)}</div>`,
+Radar:()=>head('Radar')+`<div class="card"><div id="map"></div><div class="top"><button id="play" aria-label="Play or pause">${I(timer?'player-pause':'player-play')}</button><label for="time" hidden>Radar time</label><input type="range" id="time" min="-6" max="${st.layers.future?12:0}" value="${st.time}"></div><div id="when" class="dim" style="text-align:center"></div>${st.layers.snow?'<div class="dim">Inches fallen / forecast since the storm began. Brown: over · Blue: under · Gray: on target · Green: in progress</div>':''}</div>
+<div class="card"><div class="dim">${I('stack-2')} Layers</div>${[['radar','Radar'],['future','Future radar'],['tracks','Storm tracks'],['snow','Snow: fallen / forecast'],['areas','Alert areas']].map(a=>check('L_'+a[0],a[1],st.layers[a[0]])).join('')}</div>`,
+Storms:()=>{const s=STORMS[st.story];return head('Storms')+`<div class="card"><svg viewBox="0 0 260 180" role="img" aria-label="Storm story map"><g style="transition:transform 1.2s" transform="translate(${130-s[5]*1.5} ${90-s[6]*1.5}) scale(1.5)"><path d="M-100 40L360 70M-100 130L360 110M60-60L90 250M180-60L150 250" stroke="#888" opacity=".35" fill="none"/>${STORMS.map((x,i)=>`<circle cx="${x[5]}" cy="${x[6]}" r="${i==st.story?26:18}" fill="#378ADD" opacity="${i==st.story?.8:.4}"/><text x="${x[5]}" y="${x[6]+4}" text-anchor="middle" font-size="11" fill="#fff">${i+1}</text>`).join('')}</g></svg>
+<div aria-live="polite"><b style="font-weight:500">${s[0]}</b><div class="dim">${s[3]}</div></div><div class="top" style="margin-top:8px"><button id="back">Back</button><button id="story">${timer?'Pause':'Play story'}</button><button id="next">Next</button></div></div>
+<div class="card">${STORMS.map(x=>`<div style="padding:8px 0"><div class="top"><span>${x[0]}</span><span style="color:${x[4]}">${x[2]} ${x[1]}</span></div><div class="bar"><div style="width:${x[1]}%;background:${x[4]}"></div></div></div>`).join('')}<div class="dim">Reliability is the app's own estimate, not an official rating.</div></div>
+<div class="card"><div class="dim">Today's storm: track and how the forecast changed</div><svg viewBox="0 0 260 150" role="img" aria-label="Past path, latest forecast and earlier forecast"><path d="M20 135L65 115L110 95" stroke="#378ADD" stroke-width="3" fill="none"/><path d="M110 95Q165 75 240 25" stroke="#378ADD" stroke-width="3" stroke-dasharray="6 5" fill="none"/><path d="M110 95Q170 92 245 65" stroke="#888" stroke-width="2" stroke-dasharray="4 4" fill="none"/><circle cx="110" cy="95" r="8" fill="#EF9F27"/><circle cx="165" cy="50" r="5" fill="#E24B4A"/><g font-size="11" fill="#888"><text x="100" y="115">Now</text><text x="150" y="42">You</text><text x="210" y="18">Latest</text><text x="208" y="82">6 AM</text></g></svg>
+<div class="top" style="align-items:flex-end;text-align:center">${[['9 AM',18],['10',24],['Now',32],['1 PM',40],['2 PM',46],['3 PM',42]].map((a,i)=>`<div style="flex:1"><div style="height:${a[1]}px;background:#378ADD;opacity:${i>2?.45:1};border-radius:3px"></div><div class="dim">${a[0]}</div></div>`).join('')}</div><div class="dim">Since 6 AM: track moved north and the storm looks stronger. Faded bars are predicted strength.</div></div>`},
+Forecast:()=>head('Forecast')+`<div class="card">${[['Sun 27','snowflake','80%',25,34],['Mon 28','cloud','20%',27,39],['Tue 29','cloud-rain','70%',33,44],['Wed 30','sun','0%',26,36],['Thu 31','sun','0%',22,33],['Fri 1','cloud','10%',24,35],['Sat 2','snowflake','60%',23,31]].map(d=>`<div class="row"><span style="width:60px">${d[0]}</span>${I(d[1])}<span class="dim" style="width:40px">${d[2]}</span><span><span class="dim">${d[3]}°</span> ${d[4]}°</span></div>`).join('')}<div style="padding-top:10px"><div class="dim">Jan 3–9 trend</div>Colder and wetter than normal</div></div>
+<div class="card"><div class="dim">Possible storm Jan 2–3 · low confidence</div><svg viewBox="0 0 260 130" role="img" aria-label="Range of possible storm tracks"><path d="M15 120Q110 110 250 5L250 90Q130 125 15 120Z" fill="#85B7EB" opacity=".35"/><path d="M15 120Q120 115 250 45" stroke="#378ADD" stroke-width="3" stroke-dasharray="6 5" fill="none"/><circle cx="150" cy="60" r="5" fill="#E24B4A"/><text x="140" y="50" font-size="11" fill="#888">You</text></svg></div>`,
+Alerts:()=>head('Alerts')+ALERTS.map(a=>`<div class="card" style="border-left:6px solid ${a[1]};border-radius:4px">${I(a[3])} <b style="font-weight:500">${a[0]}</b><div class="dim">${a[2]}</div></div>`).join('')+`<div class="card"><div class="dim">Color key</div>${[['Tornado warning','#FF0000'],['Severe thunderstorm warning','#FFA500'],['Flash flood warning','#8B0000'],['Winter storm warning','#FF69B4'],['Winter storm watch','#4682B4'],['Winter weather advisory','#7B68EE'],['Wind advisory','#D2B48C'],['Dense fog advisory','#708090']].map(a=>`<div class="alert" style="border-color:${a[1]}">${a[0]}</div>`).join('')}</div>`,
+Places:()=>`<button data-go="Now">${I('arrow-left')} Back</button><h1>Locations</h1><label for="q" hidden>Search places</label><input id="q" placeholder="Search city or ZIP" style="width:100%"><div id="list"></div><div class="dim">The simulation searches a short list of sample places.</div>`,
+Settings:()=>`<button data-go="Now">${I('arrow-left')} Back</button><h1>Settings</h1><div class="card">${check('scene','Seasonal scene',st.scene)+check('pile','Snow and rain pile-up',st.pile)+check('anim','Weather animations',st.anim)}</div>`
+};
+function map(){const m=$('map');if(!m)return;const t=+st.time,L=st.layers;
+let h='<path d="M0 60L260 85M0 165L260 140M80 0L100 220M190 0L170 220" stroke="#888" opacity=".35" fill="none"/>';
+if(L.areas)h+='<path d="M30 40L190 25L225 150L60 185Z" fill="#7B68EE" opacity=".2" stroke="#7B68EE"/>';
+if(L.radar||(L.future&&t>0))h+=`<g transform="translate(${t*7} ${-t*2})" opacity="${t>0?.45:.8}"><ellipse cx="115" cy="115" rx="75" ry="42" fill="#85B7EB"/><ellipse cx="128" cy="110" rx="38" ry="22" fill="#378ADD"/><ellipse cx="136" cy="108" rx="14" ry="9" fill="#185FA5"/></g>`;
+if(L.tracks)h+='<path d="M20 160L115 115Q170 95 240 45" stroke="#EF9F27" stroke-width="3" stroke-dasharray="7 5" fill="none"/>';
+if(L.snow)h+=[[18,150,'3.2 / 2','#993C1D'],[45,70,'2.5 / 3','#185FA5'],[70,180,'1.1 / 1','#5E5E5E'],[175,95,'0.4 · now','#3B6D11']].map(a=>`<rect x="${a[0]}" y="${a[1]}" width="58" height="20" rx="10" fill="${a[3]}"/><text x="${a[0]+29}" y="${a[1]+14}" text-anchor="middle" font-size="11" fill="#fff">${a[2]}</text>`).join('');
+h+='<circle cx="140" cy="135" r="6" fill="#E24B4A" stroke="#fff" stroke-width="2"/>';
+m.innerHTML=`<svg viewBox="0 0 260 220" role="img" aria-label="Sample radar map">${h}</svg>`;
+$('when').textContent=t==0?'Now':t<0?`${-t*10} min ago`:`Forecast · in ${t*10} min`;$('time').value=t}
+function list(){const q=$('q').value.toLowerCase();$('list').innerHTML=Object.keys(PLACES).filter(p=>q?(p+' '+(ZIP[p]||'')).toLowerCase().includes(q):p=='Current location'||st.saved.includes(p)).map(p=>`<div class="row"><button style="flex:1;text-align:left" data-place="${p}">${I(p=='Current location'?'current-location':'map-pin')} ${p}</button>${p=='Current location'?'':`<button data-star="${p}" aria-pressed="${st.saved.includes(p)}" aria-label="Save ${p}">${I('star')}</button>`}</div>`).join('')||'<div class="row">No sample match</div>'}
+function draw(){const y=scrollY;$('app').innerHTML=PAGES[st.page]()+'<div class="dim" style="text-align:center">Simulation · made-up data</div>';
+$('nav').innerHTML=[['Now','temperature'],['Radar','radar'],['Storms','cloud-storm'],['Forecast','calendar'],['Alerts','alert-triangle']].map(a=>`<button data-go="${a[0]}" aria-pressed="${st.page==a[0]}">${I(a[1])}${a[0]}</button>`).join('');
+map();if(st.page=='Places')list();scrollTo(0,y);save()}
+const step=d=>{st.story=(st.story+d+3)%3;draw()};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+if(d.go){stop();st.page=d.go;draw();scrollTo(0,0)}else if(d.place){st.place=d.place;st.page='Now';draw()}else if(d.star){st.saved=st.saved.includes(d.star)?st.saved.filter(x=>x!=d.star):[...st.saved,d.star];list();save()}
+else if(b.id=='play'){if(timer)stop();else timer=setInterval(()=>{st.time=+st.time>=(st.layers.future?12:0)?-6:+st.time+1;map()},500);draw()}
+else if(b.id=='story'){if(timer)stop();else timer=setInterval(()=>step(1),4000);draw()}
+else if(b.id=='back'){stop();step(-1)}else if(b.id=='next'){stop();step(1)}});
+document.addEventListener('input',e=>{const t=e.target,id=t.id;if(id=='q')return list();if(id=='time'){stop();st.time=+t.value;map();return}});
+document.addEventListener('change',e=>{const t=e.target,id=t.id;if(id=='q'||id=='time')return;
+if(id.startsWith('L_')){st.layers[id.slice(2)]=t.checked;if(!st.layers.future&&st.time>0)st.time=0}
+else if(t.type=='checkbox')st[id]=t.checked;else if(id=='amt')st.amt=+t.value;else st[id]=t.value;
+if(id=='season'&&!BY[st.season].includes(st.cond))st.cond=BY[st.season][0];draw()});
+draw();
+</script></body></html>
