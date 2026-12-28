@@ -164,23 +164,26 @@ const n=Math.round(Math.min(95,Math.max(10,95-7*lead-35*spread)));return{n,label
 function change(s){const p=D0.prev;if(!p)return'';for(const k of[2,1]){let a=0,b=0,n=0,all=0;p.time.forEach((t,i)=>{if(t<s.start||t>=s.end)return;all++;const o=p['precipitation_previous_day'+k][i];if(o==null)return;n++;a+=o;b+=p.precipitation[i]||0});
 if(all&&n==all){const d=b-a;return Math.abs(d)<0.05?`Little change from the forecast ${k} day(s) earlier.`:`Looks ${d>0?'wetter':'drier'} than the forecast ${k} day(s) earlier (${a.toFixed(2)} → ${b.toFixed(2)} in).`}}return'No earlier forecast to compare yet.'}
 
-/* model-based track: follow one patch of precipitation, steered by the wind about 10,000 ft up */
+/* model-based track: follow the storm's low-pressure center in the model's sea-level pressure */
 const NY=11,NX=13,DY=1.5,DX=2;
 async function loadTracks(){if(tracks&&tracks.key==at())return tracks;const key=at(),pts=[];
 for(let y=0;y<NY;y++)for(let x=0;x<NX;x++)pts.push([loc.lat+(y-5)*DY,loc.lon+(x-6)*DX]);
-const r=await getJSON(`${OM}?latitude=${pts.map(p=>p[0].toFixed(2))}&longitude=${pts.map(p=>p[1].toFixed(2))}&hourly=precipitation,wind_speed_700hPa,wind_direction_700hPa&forecast_days=16&past_days=1${UNITS}`);
-const T=r[0].hourly.time,unit=r[0].hourly_units?.wind_speed_700hPa,toMph=unit=='km/h'?.621:unit=='m/s'?2.237:unit=='kn'?1.151:1;
-const rain=(k,i)=>r[k].hourly.precipitation[i]||0,dist=(a,b)=>Math.hypot(a[0]-b[0],(a[1]-b[1])*Math.cos(a[0]*Math.PI/180));
-/* weighted middle of the rain within a few hundred miles of where we expect the storm */
-const near=(i,p,rad)=>{let w=0,y=0,x=0;pts.forEach((q,k)=>{const v=rain(k,i),d=dist(p,q);if(v<0.01||d>rad)return;const n=v*(1-d/(rad*1.2));w+=n;y+=q[0]*n;x+=q[1]*n});return w?[y/w,x/w]:null};
-/* degrees the storm should travel in 3 hours; storms move a bit slower than the wind */
-const drift=(i,p)=>{let k=0;pts.forEach((q,n)=>{if(dist(p,q)<dist(p,pts[k]))k=n});const h=r[k].hourly,v=(h.wind_speed_700hPa?.[i]??25)*toMph*.8*3/69,d=(h.wind_direction_700hPa?.[i]??270)*Math.PI/180;return[-v*Math.cos(d),-v*Math.sin(d)/Math.cos(p[0]*Math.PI/180)]};
-tracks={key,of:s=>{const home=[loc.lat,loc.lon] ;let peak=-1,best=0;T.forEach((t,i)=>{if(t>=s.start&&t<s.end&&rain(5*NX+6,i)>best){best=rain(5*NX+6,i);peak=i}});if(peak<0)peak=T.findIndex(t=>t>=s.start);if(peak<0)return[];
-const first=near(peak,home,3.5);if(!first)return[];
-const walk=dir=>{const out=[];let p=first;for(let n=1;n<=4;n++){const i=peak+dir*3*n;if(i<0||i>=T.length)break;const m=drift(i-(dir>0?3:0),p),g=[p[0]+dir*m[0],p[1]+dir*m[1]];if(Math.abs(g[0]-loc.lat)>8||Math.abs(g[1]-loc.lon)>13)break;const c=near(i,g,3);if(!c)break;
-/* only nudge toward the rain, so the line cannot jump to another system */
-let dy=(c[0]-g[0])*.5,dx=(c[1]-g[1])*.5;const len=Math.hypot(dy,dx),cap=Math.min(.6,Math.hypot(m[0],m[1])*.35);if(len>cap){dy*=cap/len;dx*=cap/len}p=[g[0]+dy,g[1]+dx];out.push({t:T[i],p})}return out};
-return[...walk(-1).reverse(),{t:T[peak],p:first},...walk(1)]}};return tracks}
+const r=await getJSON(`${OM}?latitude=${pts.map(p=>p[0].toFixed(2))}&longitude=${pts.map(p=>p[1].toFixed(2))}&hourly=pressure_msl&forecast_days=16&past_days=1${UNITS}`);
+const T=r[0].hourly.time,P=(y,x,i)=>r[y*NX+x].hourly.pressure_msl[i];
+const dist=(a,b)=>Math.hypot(a[0]-b[0],(a[1]-b[1])*Math.cos(a[0]*Math.PI/180));
+/* every point lower than its neighbors, and clearly lower than the area around it */
+const lows=i=>{const out=[];for(let y=1;y<NY-1;y++)for(let x=1;x<NX-1;x++){const v=P(y,x,i);if(v==null)continue;let low=true;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)if((a||b)&&P(y+a,x+b,i)<v)low=false;if(!low)continue;
+let sum=0,n=0;for(let a=Math.max(0,y-3);a<=Math.min(NY-1,y+3);a++)for(let b=Math.max(0,x-3);b<=Math.min(NX-1,x+3);b++){sum+=P(a,b,i);n++}if(sum/n-v<1.5)continue;
+/* estimate the center between grid points */
+const off=(l,h)=>{const d=l-2*v+h;return d>0?Math.max(-.5,Math.min(.5,(l-h)/(2*d))):0};
+out.push({p:[loc.lat+(y-5+off(P(y-1,x,i),P(y+1,x,i)))*DY,loc.lon+(x-6+off(P(y,x-1,i),P(y,x+1,i)))*DX]})}return out};
+const pick=(i,g,max)=>{let best=null,d=max;for(const l of lows(i)){const k=dist(g,l.p);if(k<d){d=k;best=l.p}}return best};
+tracks={key,of:s=>{const home=[loc.lat,loc.lon];let peak=-1,best=0;T.forEach((t,i)=>{const q=D0.hourly.time.indexOf(t),v=q<0?0:D0.hourly.precipitation[q]||0;if(t>=s.start&&t<s.end&&v>best){best=v;peak=i}});if(peak<0)peak=T.findIndex(t=>t>=s.start);if(peak<0)return[];
+const first=pick(peak,home,11);if(!first)return[];
+/* step 3 hours at a time, expecting the low to keep going the way it was going */
+const walk=(dir,steps,p,v)=>{const out=[];for(let n=1;n<=steps;n++){const i=peak+dir*3*n;if(i<0||i>=T.length)break;const g=v?[p[0]+v[0],p[1]+v[1]]:p,c=pick(i,g,v?3:4);if(!c||dist(p,c)>4)break;v=[c[0]-p[0],c[1]-p[1]];p=c;out.push({t:T[i],p})}return out};
+const ahead=walk(1,8,first),back=walk(-1,4,first,ahead[0]?[first[0]-ahead[0].p[0],first[1]-ahead[0].p[1]]:null);
+return[...back.reverse(),{t:T[peak],p:first},...ahead]}};return tracks}
 
 async function load(){const me=++token;err='';tracks=null;draw();
 try{const main=await getJSON(`${OM}?${at()}&current=temperature_2m,apparent_temperature,relative_humidity_2m,dew_point_2m,wind_speed_10m,wind_direction_10m,is_day,weather_code,wind_gusts_10m&hourly=temperature_2m,precipitation,precipitation_probability,snowfall,snow_depth,visibility,weather_code,wind_gusts_10m,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,wind_gusts_10m_max,snowfall_sum,precipitation_sum&past_days=3&forecast_days=16${UNITS}`);
@@ -259,7 +262,7 @@ ${hourly(i)}
 ${details(i)}${daylight(di)}<div class="card"><div class="dim" style="padding-bottom:6px">Radar · tap to open</div><div style="position:relative"><div id="peek"></div><button data-go="Radar" aria-label="Open radar" style="position:absolute;inset:0 0 18px 0;width:100%;background:transparent;border:0;z-index:600"></button></div></div>
 <div class="card"><div class="dim">5-day forecast</div>${dayRows(0,5)}</div><div class="dim" style="text-align:center">Updated ${new Date(loaded).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</div>`},
 Radar:()=>`<div id="map" class="full"></div><div class="over" style="top:calc(10px + env(safe-area-inset-top))">${top_()}<div class="top" style="justify-content:flex-end;margin-top:8px"><button id="kind" aria-expanded="false">${I('radar')} ${TYPES[rtype()]}</button><button id="lay" aria-expanded="false">${I('stack-2')} Layers</button></div><div id="kinds" class="card" hidden>${Object.entries(TYPES).map(([k,v])=>`<button data-kind="${k}" aria-pressed="${k==rtype()}">${v}</button>`).join('')}</div><div id="panel" class="card" hidden>${[['radar','Radar'],['tracks','Storm tracks'],['snow','Snow: fallen / forecast (in)'],['areas','Alert areas']].map(a=>check('L_'+a[0],a[1],cfg.layers[a[0]])).join('')}</div></div><div class="over card" style="bottom:calc(68px + env(safe-area-inset-bottom));margin:0"><div class="top" id="timerow"><button id="play" aria-label="Play or pause">${I('player-play')}</button><label for="time" hidden>Radar time</label><div class="scale"><input type="range" id="time" min="${rtype()=='future'?5:0}" max="${rtype()=='future'?13:5}" value="${rtype()=='future'?6:5}"><div id="ticks"></div></div></div><div id="when" class="dim" style="text-align:center">Now</div><div id="picks" class="picks"></div><div id="note" class="dim"></div><div class="dim" style="font-size:10px;text-align:right">Radar: RainViewer · NEXRAD</div></div>`,
-Storms:()=>top_()+`<h1>Storms</h1><div class="card"><div id="map" class="map" style="height:260px"></div><div id="cap" aria-live="polite" style="margin-top:8px">Tap Play story to tour the upcoming storms.</div><div class="top" style="margin-top:8px"><button id="back">Back</button><button id="story">Play story</button><button id="next">Next</button></div><div class="dim">Tracks follow one area of forecast precipitation, steered by upper winds. They are estimates, not official tracks.</div></div>${stormCards()}<div class="dim">Reliability is this app's own estimate (days away and model agreement), not an official rating.</div>`,
+Storms:()=>top_()+`<h1>Storms</h1><div class="card"><div id="map" class="map" style="height:260px"></div><div id="cap" aria-live="polite" style="margin-top:8px">Tap Play story to tour the upcoming storms.</div><div class="top" style="margin-top:8px"><button id="back">Back</button><button id="story">Play story</button><button id="next">Next</button></div><div class="dim">Tracks follow the low-pressure center in the forecast model. They are not official tracks, and a storm with no clear low shows none.</div></div>${stormCards()}<div class="dim">Reliability is this app's own estimate (days away and model agreement), not an official rating.</div>`,
 Forecast:()=>top_()+`<h1>Forecast</h1>${calendar()}${graphs()}<div class="card">${dayRows(0,7)}</div><div class="card"><div class="dim">Days 8–14 · low confidence</div>${dayRows(7,14)}</div><div class="card"><div class="dim">Possible storms</div>${upcoming().map(s=>`<div class="row"><span>${day(s.start)} · ${s.kind}</span><button data-go="Storms">Track</button></div>`).join('')||'None in the forecast.'}</div>`,
 Alerts:()=>top_()+'<h1>Alerts</h1>'+alertCards()+'<div class="dim">National Weather Service alerts, US only.</div>',
 Places:()=>`<button data-go="Now">${I('arrow-left')} Back</button><h1>Locations</h1><form id="find" class="top"><label for="q" hidden>City or ZIP</label><input id="q" placeholder="City or ZIP" style="flex:1;min-width:0"><button>Search</button></form><div id="list"></div>`,
