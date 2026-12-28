@@ -265,7 +265,7 @@ return top_()+(alerts&&alerts[0]?`<div class="alert" data-go="Alerts" style="bor
 ${hourly(i)}
 ${details(i)}${daylight(di)}<div class="card"><div class="dim" style="padding-bottom:6px">Radar · tap to open</div><div style="position:relative"><div id="peek"></div><button data-go="Radar" aria-label="Open radar" style="position:absolute;inset:0 0 18px 0;width:100%;background:transparent;border:0;z-index:600"></button></div></div>
 <div class="card"><div class="dim">5-day forecast</div>${dayRows(0,5)}</div><div class="dim" style="text-align:center">Updated ${new Date(loaded).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</div>`},
-Radar:()=>`<div id="map" class="full"></div><div class="over" style="top:calc(10px + env(safe-area-inset-top))">${top_()}<div class="top" style="justify-content:flex-end;margin-top:8px"><button id="kind" aria-expanded="false">${I('radar')} ${TYPES[rtype()]}</button><button id="lay" aria-expanded="false">${I('stack-2')} Layers</button></div><div id="kinds" class="card" hidden>${Object.entries(TYPES).map(([k,v])=>`<button data-kind="${k}" aria-pressed="${k==rtype()}">${v}</button>`).join('')}</div><div id="panel" class="card" hidden>${[['radar','Radar'],['tracks','Storm tracks'],['snow','Snow: fallen / forecast (in)'],['areas','Alert areas'],['sat','Satellite map']].map(a=>check('L_'+a[0],a[1],cfg.layers[a[0]])).join('')}</div></div><div class="over card" style="bottom:calc(68px + env(safe-area-inset-bottom));margin:0"><div class="top" id="timerow"><button id="play" aria-label="Play or pause">${I('player-play')}</button><label for="time" hidden>Radar time</label><div class="scale"><input type="range" id="time" min="${rtype()=='future'?5:0}" max="${rtype()=='future'?13:5}" value="${rtype()=='future'?6:5}"><div id="ticks"></div></div></div><div id="when" class="dim" style="text-align:center">Now</div><div id="picks" class="picks"></div><div id="note" class="dim"></div></div>`,
+Radar:()=>`<div id="map" class="full"></div><div class="over" style="top:calc(10px + env(safe-area-inset-top))">${top_()}<div class="top" style="justify-content:flex-end;margin-top:8px"><button id="kind" aria-expanded="false">${I('radar')} ${TYPES[rtype()]}</button><button id="lay" aria-expanded="false">${I('stack-2')} Layers</button></div><div id="kinds" class="card" hidden>${Object.entries(TYPES).map(([k,v])=>`<button data-kind="${k}" aria-pressed="${k==rtype()}">${v}</button>`).join('')}</div><div id="panel" class="card" hidden>${[['radar','Radar'],['tracks','Storm tracks'],['snow','Snow: fallen / forecast (in)'],['areas','Alert areas'],['sat','Satellite map'],['season','Snowfall this winter']].map(a=>check('L_'+a[0],a[1],cfg.layers[a[0]])).join('')}</div></div><div class="over card" style="bottom:calc(68px + env(safe-area-inset-bottom));margin:0"><div class="top" id="timerow"><button id="play" aria-label="Play or pause">${I('player-play')}</button><label for="time" hidden>Radar time</label><div class="scale"><input type="range" id="time" min="${rtype()=='future'?5:0}" max="${rtype()=='future'?13:5}" value="${rtype()=='future'?6:5}"><div id="ticks"></div></div></div><div id="when" class="dim" style="text-align:center">Now</div><div id="picks" class="picks"></div><div id="note" class="dim"></div></div>`,
 Storms:()=>`<div id="map" class="full"></div><div class="over" style="top:calc(10px + env(safe-area-inset-top))">${top_()}</div><div id="cards">${stormCards()}</div>`,
 Forecast:()=>top_()+`<h1>Forecast</h1>${calendar()}${graphs()}<div class="card">${dayRows(0,7)}</div><div class="card"><div class="dim">Days 8–14 · low confidence</div>${dayRows(7,14)}</div><div class="card"><div class="dim">Possible storms</div>${upcoming().map(s=>`<div class="row"><span>${day(s.start)} · ${s.kind}</span><button data-go="Storms">Track</button></div>`).join('')||'None in the forecast.'}</div>`,
 Alerts:()=>top_()+'<h1>Alerts</h1>'+alertCards()+'<div class="dim">National Weather Service alerts, US only.</div>',
@@ -280,15 +280,16 @@ const CITIES=[['Seattle',47.61,-122.33],['Los Angeles',34.05,-118.24],['Denver',
 const SATURL='https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}';
 function simpleBase(m){const pane=(n,z)=>{const p=m.createPane(n);p.style.zIndex=z;p.style.pointerEvents='none';return L.canvas({pane:n,padding:.5})},low=pane('base',150),high=pane('lines',350),sat=cfg.layers.sat,D=typeof DETAIL=='undefined'?null:DETAIL;
 if(sat)L.tileLayer(SATURL,{pane:'base',maxNativeZoom:16}).addTo(m);else{const fill=(list,c)=>list.forEach(p=>L.polygon(p,{renderer:low,stroke:false,fillColor:c,fillOpacity:1,interactive:false}).addTo(m));fill(BASE.land,'#252c36');fill(BASE.lakes,'#12171e')}
+if(D&&!sat)D.lakes.forEach(p=>L.polygon(p,{renderer:low,stroke:false,fillColor:'#12171e',fillOpacity:1,interactive:false}).addTo(m));
 const line=(list,color,weight,opacity)=>L.polyline(list,{renderer:high,color,weight,opacity,interactive:false});
 const counties=D&&line(D.counties,sat?'#ffffff':'#4a5463',.6,sat?.25:.7),small=D&&line(D.small,sat?'#E7D9B0':'#8A7448',.8,.6),big=D&&line(D.big,sat?'#E7D9B0':'#B08A4A',1.4,.75);
 line(BASE.lines,sat?'#ffffff':'#8b95a3',1,sat?.6:.6).addTo(m);
 const names=L.layerGroup().addTo(m),show=(l,on)=>{if(l)on?l.addTo(m):l.remove()};
 /* more detail the closer you zoom; labels never overlap */
-const update=()=>{const z=m.getZoom();show(counties,z>=7);show(big,z>=5);show(small,z>=7);names.clearLayers();
-const min=z<=4?900000:z==5?350000:z==6?90000:z==7?25000:z==8?8000:0,view=m.getBounds().pad(.1),used=[];
-for(const c of D?D.towns:CITIES.map(c=>[...c,9e6])){if(c[3]<min)continue;const at_=[c[1],c[2]];if(!view.contains(at_))continue;const p=m.latLngToContainerPoint(at_);if(used.some(q=>Math.abs(q.x-p.x)<80&&Math.abs(q.y-p.y)<22))continue;used.push(p);
-L.marker(at_,{interactive:false,zIndexOffset:-500,icon:L.divIcon({className:'',iconSize:null,html:`<span class="city">${esc(c[0])}</span>`})}).addTo(names);if(used.length>40)break}};
+const update=()=>{const z=m.getZoom();show(counties,z>=7);show(big,z>=7);show(small,z>=9);names.clearLayers();
+const min=z<=4?900000:z==5?350000:z==6?90000:z==7?20000:z==8?5000:0,view=m.getBounds().pad(.1),used=[];
+for(const c of D?D.towns:CITIES.map(c=>[...c,9e6])){if(c[3]<min)continue;const at_=[c[1],c[2]];if(!view.contains(at_))continue;const p=m.latLngToContainerPoint(at_);if(used.some(q=>Math.abs(q.x-p.x)<72&&Math.abs(q.y-p.y)<19))continue;used.push(p);
+L.marker(at_,{interactive:false,zIndexOffset:-500,icon:L.divIcon({className:'',iconSize:null,html:`<span class="city">${esc(c[0])}</span>`})}).addTo(names);if(used.length>60)break}};
 m.on('moveend',update);update()}
 const IEM='https://mesonet.agron.iastate.edu';
 let init=null;
@@ -302,11 +303,12 @@ let rv=null;
 async function rainviewer(){if(rv&&Date.now()-rv.got<3e5)return rv;const j=await getJSON('https://api.rainviewer.com/public/weather-maps.json');if(!j.radar?.past?.length)throw 0;rv={host:j.host,past:j.radar.past,got:Date.now()};return rv}
 const rvLayer=(r,f,o)=>L.tileLayer(`${r.host}${f.path}/256/{z}/{x}/{y}/2/1_1.png`,{opacity:o,zIndex:5,maxNativeZoom:7,attribution:'RainViewer'});
 const iemLayer=(name,o)=>L.tileLayer(`${IEM}/cache/tile.py/1.0.0/${name}/{z}/{x}/{y}.png`,{opacity:o,zIndex:5});
-async function showFrame(n){const m=map,el=$('time');if(!el)return;const type=rtype();frame=n;el.value=n;const min=n<=5?(n-5)*10:(n-5)*15,want=cfg.layers.radar;
-const still=type=='total'||type=='sat';$('timerow').style.display=still?'none':'';$('when').hidden=!still;
+async function showFrame(n){const m=map,el=$('time');if(!el)return;const type=rtype();frame=n;el.value=n;const min=n<=5?(n-5)*10:(n-5)*15,want=cfg.layers.radar&&!cfg.layers.season;
+const still=type=='total'||type=='sat'||cfg.layers.season;$('timerow').style.display=still?'none':'';$('when').hidden=!still;
 const marks=type=='future'?['Now','','+30m','','1h','','1h30','','2h']:['-50m','-40','-30','-20','-10','Now'],at_=type=='future'?n-5:n;
 $('ticks').innerHTML=marks.map((l,i)=>`<span class="${i==at_?'on':''}" style="left:${i/(marks.length-1)*100}%">${l}</span>`).join('');
 $('when').textContent=type=='total'?'Precipitation over the last 24 hours':type=='sat'?'Latest cloud picture (infrared)':min==0?'Now':min<0?`${-min} min ago`:`Forecast · in ${min} min`;
+if(cfg.layers.season)$('when').textContent=seasonText;
 if(want&&!frames[n]){let layer;
 if(type=='total')layer=iemLayer('q2-p24h-900913',0);
 else if(type=='sat'){layer=iemLayer('goes_east_conus_ch13',0);layer.once('tileerror',()=>{if(m==map){$('when').textContent='Satellite didn’t load. Try again shortly.';$('when').hidden=false}})}
@@ -323,6 +325,19 @@ const COLORS=['#EF9F27','#4FA3E3','#C9A6F0','#4FD08A','#F07C8A'];
 let every=null;
 async function allTracks(active){const m=map;try{const T=await loadTracks();if(m!=map)return;every?.remove();const g=[];upcoming().forEach((s,i)=>{const p=T.of(s);if(p.length<2)return;const on=active==null||active==i,col=COLORS[i%COLORS.length];g.push(drawTrack(p,active==i?5:3,col,active==i,on?1:.25));if(on)g.push(tag(p[0].p,day(s.start),'#1c222b'))});every=L.layerGroup(g).addTo(m)}catch(e){$('cap')?.insertAdjacentHTML('beforeend','<div class="dim">Tracks unavailable.</div>')}}
 const tag=(p,txt,c)=>L.marker(p,{icon:L.divIcon({className:'',html:`<span class="tag" style="background:${c}">${txt}</span>`,iconSize:null})});
+/* snowfall since October 1, from weather model history on a grid */
+const SNOWSCALE=[[100,'#8E3B9E'],[60,'#6A4FC3'],[36,'#3D63D1'],[18,'#3D8BD4'],[6,'#6FB7E0'],[1,'#A9D5EC']];
+let seasonText='';
+function winterStart(){const y=+fmt(now(),{year:'numeric'}),mo=+fmt(now(),{month:'numeric'});return`${mo>=10?y:y-1}-10-01`}
+async function seasonSnow(){const start=winterStart(),end=new Date(now()*1000).toISOString().slice(0,10),key='wx-season';
+const lats=[],lons=[];for(let y=-4;y<=4;y++)for(let x=-3;x<=3;x++){lats.push((loc.lat+y*.9).toFixed(2));lons.push((loc.lon+x*1.1).toFixed(2))}
+const id=start+end+lats[0]+lons[0];try{const c=JSON.parse(localStorage.getItem(key));if(c?.id==id)return c.cells}catch(e){}
+const r=[].concat(await getJSON(`https://historical-forecast-api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&daily=snowfall_sum&start_date=${start}&end_date=${end}${UNITS}`));
+const cells=r.map((g,k)=>[+lats[k],+lons[k],g.daily.snowfall_sum.reduce((a,b)=>a+(b||0),0)]);try{localStorage.setItem(key,JSON.stringify({id,cells}))}catch(e){}return cells}
+async function seasonLayer(){const m=map;seasonText='Loading this winter’s snowfall…';showFrame(frame);
+try{const cells=await seasonSnow();if(m!=map)return;const p=m.createPane('season');p.style.zIndex=250;p.style.pointerEvents='none';const r=L.canvas({pane:'season',padding:.5}),g=L.layerGroup().addTo(m);
+cells.forEach(([y,x,v])=>{const c=SNOWSCALE.find(a=>v>=a[0]);if(c)L.rectangle([[y-.45,x-.55],[y+.45,x+.55]],{renderer:r,stroke:false,fillColor:c[1],fillOpacity:.45,interactive:false}).addTo(g);L.marker([y,x],{interactive:false,icon:L.divIcon({className:'',iconSize:null,html:`<span class="inch">${v<10?v.toFixed(1):Math.round(v)}"</span>`})}).addTo(g)});
+seasonText=`Snowfall since Oct 1, ${winterStart().slice(0,4)} · model estimate`}catch(e){if(m!=map)return;seasonText='Snowfall totals didn’t load. Try again later.'}showFrame(frame)}
 async function layers(){const m=map;Object.values(L_).forEach(l=>l.remove());L_={};const notes=[];$('note').textContent='';
 $('picks').innerHTML='';if(cfg.layers.tracks){try{const T=await loadTracks();if(m!=map)return;const u=upcoming().slice(0,4);if(!u.length)notes.push('No storms in the forecast.');else{chosen=Math.min(chosen,u.length-1);const p=T.of(u[chosen]);$('picks').innerHTML=u.map((x,i)=>`<button data-storm="${i}" aria-pressed="${i==chosen}">${day(x.start)}</button>`).join('');if(p.length>1){L_.t=drawTrack(p,3).addTo(m);notes.push('Track is a model estimate.')}else notes.push('This storm can’t be tracked yet.')}}catch(e){notes.push('Storm tracks unavailable.')}}
 if(cfg.layers.areas){if(!alerts||!alerts.length)notes.push(alerts===false?'Alert areas unavailable.':'No active alert areas.');else{const g=L.layerGroup().addTo(m);L_.a=g;for(const a of alerts.slice(0,4)){let geo=a.geometry;if(!geo)try{geo=(await getJSON(a.properties.affectedZones[0])).geometry}catch(e){}if(m!=map||L_.a!=g)return;if(geo)L.geoJSON(geo,{style:{color:col(a.properties.event),fillOpacity:.2}}).addTo(g)}}}
@@ -347,9 +362,9 @@ const stop=()=>{clearInterval(timer);timer=0};
 function draw(){stop();const y=scrollY;document.body.classList.toggle('radar',page=='Radar'||page=='Storms');if(map){map.remove();map=null;frames={};L_={};line=null}
 const needs=!['Places','Settings'].includes(page);
 $('app').innerHTML=(err&&needs?`<div class="card err">${err}<div style="margin-top:8px"><button id="retry">Retry</button></div></div>`:'')+(needs&&!D0?top_()+(err?'':'<h1>Loading…</h1><div class="dim" style="text-align:center">Allow location when asked, or choose a place.</div>'):PAGES[page]());
-$('nav').innerHTML=[['Now','temperature'],['Radar','radar'],['Storms','cloud-storm'],['Forecast','calendar'],['Alerts','alert-triangle']].map(a=>`<button data-go="${a[0]}" aria-pressed="${page==a[0]}">${I(a[1])}${a[0]}</button>`).join('');
+$('nav').innerHTML=[['Now','temperature'],['Radar','radar'],['Forecast','calendar'],['Storms','cloud-storm'],['Alerts','alert-triangle']].map(a=>`<button data-go="${a[0]}" aria-pressed="${page==a[0]}">${I(a[1])}${a[0]}</button>`).join('');
 if(page=='Places')list();scrollTo(0,y);
-if(D0&&window.L){if(page=='Now'&&$('peek'))peek();if(page=='Radar'){baseMap(7);showFrame(rtype()=='future'?6:5);layers()}if(page=='Storms'){baseMap(4);story=0;every=null;swipe();tell(0)}}}
+if(D0&&window.L){if(page=='Now'&&$('peek'))peek();if(page=='Radar'){baseMap(7);showFrame(rtype()=='future'?6:5);layers();if(cfg.layers.season)seasonLayer()}if(page=='Storms'){baseMap(4);story=0;every=null;swipe();tell(0)}}}
 const go=p=>{page=p;draw();scrollTo(0,0)};
 function pick(p){cfg.place=p;save();found=[];page='Now';D0=null;alerts=null;p?(loc=p,load()):locate()}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.kind){cfg.radarType=d.kind;save();stop();draw();return}if(b.id=='kind'){const p=$('kinds');p.hidden=!p.hidden;$('panel').hidden=true;b.setAttribute('aria-expanded',!p.hidden);return}if(d.storm!=null){chosen=+d.storm;layers();return}
@@ -362,7 +377,7 @@ else if(b.id=='play'){if(timer){stop();b.innerHTML=I('player-play')}else{b.inner
 document.addEventListener('click',e=>{const c=e.target.closest('[data-card]');if(c&&+c.dataset.card!=story)c.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'})});
 document.addEventListener('input',e=>{if(e.target.id=='time'){stop();$('play').innerHTML=I('player-play');showFrame(+e.target.value)}});
 document.addEventListener('change',e=>{const t=e.target;if(t.type!='checkbox')return;
-if(t.id.startsWith('L_')){const k=t.id.slice(2);cfg.layers[k]=t.checked;save();if(k=='sat')draw();else if(k=='radar')showFrame(frame);else layers()}else{cfg[t.id]=t.checked;save()}});
+if(t.id.startsWith('L_')){const k=t.id.slice(2);cfg.layers[k]=t.checked;save();if(k=='sat')draw();else if(k=='season')draw();else if(k=='radar')showFrame(frame);else layers()}else{cfg[t.id]=t.checked;save()}});
 document.addEventListener('submit',async e=>{e.preventDefault();const q=$('q').value.trim();if(!q)return;
 try{const j=await getJSON('https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&name='+encodeURIComponent(q));found=(j.results||[]).map(r=>({name:[r.name,r.admin1,r.country_code!='US'?r.country_code:''].filter(Boolean).join(', '),lat:r.latitude,lon:r.longitude}));list();if(!found.length)$('list').insertAdjacentHTML('afterbegin','<div class="row">No matches</div>')}catch(x){$('list').insertAdjacentHTML('afterbegin','<div class="row">Search failed. Try again.</div>')}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&loc&&Date.now()-loaded>6e5)cfg.place?load():locate()});
