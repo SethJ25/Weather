@@ -63,6 +63,13 @@ body.radar .leaflet-control-attribution{display:none}
 .leaflet-container{background:#12171e!important}
 .city{display:inline-block;transform:translate(-50%,-50%);white-space:nowrap;font-size:11px;color:#aab2bd;text-shadow:0 1px 3px #000}
 #peek .leaflet-control-attribution{display:none}
+.tr-sway{transform-origin:230px 196px;animation:trsw 1.3s ease-in-out infinite alternate}@keyframes trsw{from{transform:rotate(-1deg)}to{transform:rotate(7deg)}}
+.tr-blow{animation:trbl 1.6s linear infinite}@keyframes trbl{from{transform:translateX(-60px)}to{transform:translateX(290px)}}
+.tr-drop{animation:trdr .8s linear infinite}@keyframes trdr{from{transform:translateY(-20px)}to{transform:translateY(40px);opacity:.2}}
+.tr-rip{animation:trrp 1.2s ease-out infinite;transform-box:fill-box;transform-origin:center}@keyframes trrp{from{transform:scale(.2)}to{transform:scale(1.4);opacity:0}}
+.tr-shine{animation:trgl 2s ease-in-out infinite alternate}@keyframes trgl{from{opacity:.2}to{opacity:1}}
+.tr-flake{animation:trfl linear infinite}@keyframes trfl{from{transform:translate(0,-30px)}to{transform:translate(var(--x),70px);opacity:.3}}
+@media(prefers-reduced-motion:reduce){[class^=tr-]{animation:none}}
 </style></head><body>
 <div id="app"></div><nav id="nav"></nav>
 <script>
@@ -70,37 +77,9 @@ const BASE={"land":[[[[24.65,-81.33],[24.63,-81.36],[24.67,-81.38],[24.73,-81.42
 const R=(x,y,a,c,f)=>`<rect x="${x}" y="${y}" width="${a}" height="${c}" fill="${f}"/>`,D=(d,f)=>`<path d="${d}" fill="${f}"/>`,O=(x,y,r,f)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`;
 
 
-function hero(){
-const S=st.season,w=S=='Winter',c=st.cond,run=w&&st.ski,night=c=='night',grey=['snow','rain','storm','cloudy','fog'].includes(c);
-const C={Winter:['#B5D4F4','#E6F1FB','#FFFFFF','#CFE0F0'],Spring:['#A9D3F5','#97C459','#B5D67F','#97C459'],Summer:['#85C0F0','#6F9F2C','#8CBB48','#3B6D11'],Fall:['#F0D5C4','#B9822A','#D9A23F','#D85A30']}[S];
-const sky=night?'#26304F':grey?'#B4C2D3':C[0];
-let h=R(0,50,260,180,sky);
-if(st.scene){
-const M={Winter:['#F4F7FB','#FFFFFF','#E4ECF6',[]],Spring:['#8DBB62','#A6CE74','#8FBA60',['#C0DD97','#ED93B1','#639922']],Summer:['#3F7A2A','#4F8F2F','#3F7A24',['#27500A','#639922','#3B6D11']],Fall:['#A8622A','#C07A2C','#A5621F',['#D85A30','#EF9F27','#A32D2D']]}[S];
-const pine=(x,y)=>R(x-1.5,y,3,5,'#633806')+D(`M${x} ${y-24}l7 10h-3l7 8h-3l6 7h-28l6-7h-3l7-8h-3Z`,'#27500A')+(w?D(`M${x} ${y-24}l5 7l-5-2l-5 2Z`,'#fff'):'');
-if(night)h+=O(235,68,10,'#FAEEDA')+[[20,62],[60,80],[100,58],[170,70],[252,100]].map(p=>O(...p,1.4,'#fff')).join('');else if(!grey)h+=O(235,68,S=='Summer'?13:10,w?'#FAEEDA':'#FAC775');
-const hills=D('M-30 158C5 158 15 94 50 94S100 158 135 158Z',M[0])+D('M140 158C175 158 180 88 218 88S260 158 295 158Z',M[0])+D('M25 160C60 160 85 62 130 62S200 160 240 160Z',M[1])+D('M130 62C175 62 200 160 240 160H185C175 115 158 72 130 62Z',M[2]);
-h+=hills;
-if(!w){let z=3,d='';const q=()=>(z=(z*16807)%2147483647)/2147483647;for(let i=0;i<260;i++)d+=O(q()*260,66+q()*90,2+q()*2,M[3][i%3]);h+=`<clipPath id="hc">${hills.replace(/fill="[^"]*"/g,'')}</clipPath><g clip-path="url(#hc)">${d}</g>`}
-h+=D('M0 150Q60 128 130 148T260 138V230H0Z',C[1]);
-[[14,148],[30,154],[108,148],[122,154],[246,142]].forEach(p=>h+=pine(...p));
-h+='<path d="M50 138L140 66" stroke="#2C2C2C" fill="none"/><path d="M50 138v18M95 102v34M140 66v30" stroke="#2C2C2C" stroke-width="2.5"/>'+R(40,148,18,12,'#993C1D')+D('M38 148l11-8l11 8Z','#444');
-for(let i=0;i<5;i++)h+=`<g transform="translate(${i*18} ${-i*14.4})"><g class="ch" style="animation-play-state:${run?'running':'paused'}"><path d="M50 138v9" stroke="#2C2C2C"/>${R(45,151,11,5,'#A32D2D')}</g></g>`;
-h+=D('M0 170Q80 156 170 174T260 168V230H0Z',C[2]);
-if(S=='Summer')h+=D('M0 171Q75 163 146 176Q232 195 178 218Q110 236 0 229Z','#FAC775');
-h+=D('M0 178Q70 170 140 182Q214 196 170 212Q110 228 0 222Z',w?'#B5D4F4':'#378ADD');
-h+=w?'<path d="M15 204l34-9m26 16l44-12m-70 18l26-4" stroke="#fff" fill="none"/>':'<path class="wt" d="M15 196q5-4 10 0t10 0M85 212q5-4 10 0t10 0M140 194q5-4 10 0t10 0" stroke="#fff" fill="none"/>';
-if(S=='Summer')h+=`<g class="wt">${D('M76 196h36l-7 8h-22Z','#993C1D')+D('M94 168v27h-16Z','#fff')}</g><path d="M202 187v26" stroke="#5E5E5E" stroke-width="2"/>`+D('M188 190q14-18 28 0Z','#D85A30');
-h+=R(246,165,4,18,'#633806')+(w?'<path d="M248 170l-10-12M248 167l8-13M248 165v-14" stroke="#633806" stroke-width="2"/>':O(248,157,11,C[3])+O(239,164,8,C[3])+O(255,164,8,C[3]));
-h+='<g transform="translate(200 176) scale(.55) translate(-200 -176)">'+R(172,142,56,34,'#854F0B')+[148,154,160,166,172].map(y=>R(172,y,56,1,'#633806')).join('')+R(210,113,9,20,'#5E5E5E')+D('M164 145L200 115L236 145Z',w?'#fff':'#712B13')+'<path d="M164 145L200 115L236 145" stroke="#712B13" stroke-width="3" fill="none"/>'+[178,210].map(x=>R(x,150,13,12,w||S=='Fall'||night?'#FAC775':'#B5D4F4')+R(x+6,150,1,12,'#412402')).join('')+R(195,154,11,22,'#412402')+((w||S=='Fall')?[0,1,2].map(i=>`<g class="sm" style="animation-delay:-${i}s">${O(214,108,5,'#B3B3B3')}</g>`).join(''):'')+'</g>';
-if(w)h+=O(236,212,9,'#E6F1FB')+O(236,199,6,'#E6F1FB')+O(234,198,1,'#000')+O(238,198,1,'#000')+D('M236 200l8 2l-8 1Z','#D85A30');
-if(S=='Spring')h+=[[10,165],[196,224],[226,194],[240,216]].map(p=>O(...p,3,'#ED93B1')+O(...p,1,'#FAC775')).join('');
-if(S=='Fall')h+=[[228,208],[242,214],[196,224]].map(p=>O(...p,6,'#D85A30')+R(p[0]-1,p[1]-8,2,3,'#3B6D11')).join('');
-}
+function plainHeader(){const c=st.cond,night=c=='night';
 const drop=(n,f,sp,y0)=>{let o='';for(let i=0;i<n;i++)o+=`<g class="fl" style="animation-duration:${sp}s;animation-delay:-${(i*.37%sp).toFixed(2)}s">${f((i*47)%260,y0)}</g>`;return o};
 const fall=(y0,col)=>c=='snow'?drop(30,(x,y)=>O(x,y,2.2,col),6,y0):(c=='rain'||c=='storm')?drop(36,(x,y)=>`<path d="M${x} ${y}l-2 10" stroke="#2F6FB0" stroke-width="1.6"/>`,1.4,y0):'';
-let scene='';
-if(st.scene){if(st.anim)h+=fall(40,'#fff');scene=`<svg viewBox="0 50 260 180" style="width:86%;margin:8px auto 0;border-radius:12px" role="img" aria-label="${S} scene"><clipPath id="sc"><rect y="50" width="260" height="180" rx="12"/></clipPath><g clip-path="url(#sc)">${h}</g></svg>`}
 let x='';
 if(st.anim){
 const cloud=(cx,cy)=>`<g class="wt" fill="#9AA8B8">${O(cx,cy,9,'#9AA8B8')+O(cx+12,cy-5,12,'#9AA8B8')+O(cx+25,cy+1,8,'#9AA8B8')}</g>`;
@@ -114,8 +93,37 @@ if(c=='wind')x+=[16,56,88].map((y,i)=>`<path class="wd" style="animation-delay:-
 }
 if(st.pile&&(c=='snow'||c=='rain'||c=='storm')&&st.amt>0){const n=Math.min(st.amt,8)*2,y=100-n;x+=c=='snow'?D(`M0 100V${y+2}q32-6 65 0t65 0t65 0t65 0V100Z`,'#A9CBEF'):`<rect y="${y}" width="260" height="${n}" fill="#378ADD" opacity=".6"/>`}
 x+=`<text x="130" y="52" text-anchor="middle" font-size="42" fill="var(--ink)">${temp()}°</text><text x="130" y="74" text-anchor="middle" font-size="12" fill="var(--ink)">${COND[c][0]} · feels like ${feels()}°</text>`;
-return `<svg viewBox="0 0 260 100" style="background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden" role="img" aria-label="${COND[c][0]}, ${temp()} degrees">${x}</svg>`+scene}
+return `<svg viewBox="0 0 260 100" style="background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden" role="img" aria-label="${COND[c][0]}, ${temp()} degrees">${x}</svg>`}
 
+/* one seasonal tree inside the temperature card */
+const BRANCHES='M230 196V100M230 140L200 110M230 125L265 92M230 160L262 138M230 102L212 75M230 102L242 70';
+const LEAVES={Spring:['#B7DC9A','#CBE6B0'],Summer:['#4E9A4A','#63AE55'],Fall:['#E0862F','#C9552C','#E6AE3C']};
+function hero(){
+if(!st.scene)return plainHeader();
+const c=st.cond,S=st.season,wet=c=='rain'||c=='storm',night=c=='night'&&!st.ice,ice=st.ice,snow=c=='snow'&&!ice,heavy=snow&&st.heavy,windy=st.gust>=25||c=='wind',a=st.anim;
+const ink=night?'#FFFFFF':'#1d2733',bg=night?'#26304F':ice?'#D5DFEA':heavy?'#A9B8CC':snow?'#C9D5E4':{sunny:'#E3F1FB',rain:'#DCE5EC',storm:'#C3CBD6',cloudy:'#E1E7EE',fog:'#E4E7EA',wind:'#EEF1F4'}[c]||'#E6ECF3';
+const dl=(i,d=3)=>`style="animation-delay:-${(i*.37%d).toFixed(2)}s"`,many=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('');
+let tree=`<path d="${BRANCHES}" stroke="${night?'#8C7B70':'#5F5149'}" stroke-width="6" stroke-linecap="round" fill="none"/>`;
+if(LEAVES[S]){tree+=[[200,105,24],[265,88,26],[262,135,22],[212,72,24],[245,68,24],[232,105,30]].map((p,i)=>O(p[0],p[1],p[2],LEAVES[S][i%LEAVES[S].length])).join('');if(S=='Spring')tree+=[[198,98],[218,68],[250,60],[275,90],[232,100],[265,140],[215,118]].map(p=>O(p[0],p[1],4.5,'#F4A9C0')).join('')}
+if(ice)tree+=`<path d="${BRANCHES}" stroke="#BFE6FA" stroke-width="10" stroke-linecap="round" fill="none" opacity=".65"/><path d="M230 196V100M200 110L230 140M265 92L230 125" stroke="#fff" stroke-width="2" fill="none"/>`+[[204,115],[216,126],[250,108],[258,100],[250,150],[216,82],[240,84],[264,94]].map((p,i)=>D(`M${p[0]-3} ${p[1]}h6l-3 ${12+i%3*5}z`,'#A9DCF5')).join('')+[[200,108],[265,90],[242,70],[262,138]].map((p,i)=>`<path class="${a?'tr-shine':''}" ${dl(i*3)} d="M${p[0]} ${p[1]-7}l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#fff" stroke="#8CCBEA"/>`).join('');
+let x=R(0,0,310,200,bg);
+if(c=='sunny')x+=`<g class="${a?'spin':''}" style="transform-origin:45px 40px" stroke="#EF9F27" stroke-width="3" stroke-linecap="round">${[0,45,90,135,180,225,270,315].map(d=>`<path d="M45 14v8" transform="rotate(${d} 45 40)"/>`).join('')}</g>`+O(45,40,14,'#F6B73C');
+if(night)x+=D('M40 24a15 15 0 1 0 14 24a13 13 0 0 1-14-24z','#FAEEDA')+[[20,70],[90,30],[140,48],[290,30],[170,22]].map((p,i)=>`<circle class="${a?'z':''}" ${dl(i*2)} cx="${p[0]}" cy="${p[1]}" r="1.8" fill="#fff"/>`).join('');
+if(c=='cloudy'||wet)x+=[[30,34],[150,26]].map(p=>`<g class="${a?'wt':''}">${[[0,0,11],[15,-6,14],[31,1,10]].map(q=>O(p[0]+q[0],p[1]+q[1],q[2],'#9AA8B8')).join('')}</g>`).join('');
+/* ground, with drifts or puddles that grow with the storm */
+const white=snow||(S=='Winter'&&st.depth>=.5),deep=st.pile&&snow?Math.min(st.amt,8)*2.5:0;
+x+=D(`M0 ${188-deep*.4}Q75 ${170-deep} 140 ${188-deep*.5}T310 ${186-deep*.7}V200H0Z`,white?'#FFFFFF':ice?'#E4F2FA':night?'#3D4A3A':{Winter:'#CFC9BE',Spring:'#A9CF8E',Summer:'#86BF6E',Fall:'#D2B48C'}[S]);
+if(st.pile&&wet&&st.amt>0)x+=[[60,1],[160,.7],[265,.9]].map(p=>`<ellipse cx="${p[0]}" cy="192" rx="${(12+Math.min(st.amt,6)*5)*p[1]}" ry="4" fill="#4C8FD0" opacity=".55"/>`).join('');
+x+=`<g class="${a&&windy?'tr-sway':''}">${tree}</g>`;
+if(a){
+if(snow)x+=many(heavy?75:18,i=>`<circle class="tr-flake" style="--x:${heavy||windy?28:8}px;animation-duration:${heavy?1.4:3.2}s;animation-delay:-${(i*.31%(heavy?1.4:3.2)).toFixed(2)}s" cx="${8+i*47%295}" cy="${15+i*31%135}" r="${2+i%3*(heavy?1:.5)}" fill="#fff"/>`);
+if(wet||(ice&&st.falling))x+=many(26,i=>`<path class="tr-drop" ${dl(i,.8)} d="M${15+i*37%285} ${25+i*53%130}l-${windy?5:0} 12" stroke="#4C8FD0" stroke-width="2" stroke-linecap="round"/>`)+[60,150,265].map((p,i)=>`<ellipse class="tr-rip" ${dl(i,1.2)} cx="${p}" cy="192" rx="16" ry="4" fill="none" stroke="#4C8FD0" stroke-width="1.5"/>`).join('');
+if(windy){const col=S=='Spring'?'#F4A9C0':S=='Summer'?'#63AE55':S=='Fall'?'#D9772B':'';if(col)x+=[50,95,140,170,40].map((y,i)=>`<g class="tr-blow" ${dl(i,1.6)}><ellipse cx="40" cy="${y}" rx="7" ry="4" fill="${col}"/></g>`).join('');x+=[60,118,158].map((y,i)=>`<g class="tr-blow" ${dl(i+2,1.6)}><path d="M20 ${y}q25-8 50 0t40-2" fill="none" stroke="#9AAABB" stroke-width="2" stroke-linecap="round"/></g>`).join('')}
+if(c=='storm')x+='<path class="z" d="M160 40l-10 18h8l-4 16l15-22h-8l6-12Z" fill="#EF9F27"/>';
+if(c=='fog')x+=[30,75,120,165].map((y,i)=>`<g class="wt" style="animation-delay:-${i}s"><rect x="-10" y="${y}" width="330" height="11" rx="5" fill="#fff" opacity=".6"/></g>`).join('')}
+const label=ice&&st.falling?'Freezing rain':heavy?'Heavy snow':COND[c][0];
+x+=`<text x="95" y="100" text-anchor="middle" font-size="52" fill="${ink}">${temp()}°</text><text x="95" y="128" text-anchor="middle" font-size="13" fill="${ink}">${label} · feels like ${feels()}°</text>`;
+return`<svg viewBox="0 0 310 200" style="border-radius:14px;overflow:hidden" role="img" aria-label="${label}, ${temp()} degrees, ${S} tree">${x}</svg>`}
 const $=id=>document.getElementById(id),I=n=>`<i class="ti ti-${n}" aria-hidden="true"></i>`;
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let cfg={scene:true,pile:true,anim:true,place:null,saved:[],layers:{radar:true,future:true,tracks:false,snow:false,areas:false}};
@@ -185,7 +193,7 @@ st.season=m==12||m<3?'Winter':m<6?'Spring':m<9?'Summer':'Fall';st.cond=condOf(c.
 let i=h.time.findIndex(t=>t>now())-1;if(i<0)i=0;const depth=(h.snow_depth[i]||0)*(D0.hourly_units.snow_depth=='ft'?12:39.37);
 st.ski=st.season=='Winter'&&c.temperature_2m<=32&&depth>=6;
 const s=current();let sn=0,liq=0;if(s)h.time.forEach((t,k)=>{if(t>=s.start&&t<=now()){sn+=h.snowfall[k]||0;liq+=h.precipitation[k]||0}});
-st.amt=st.cond=='snow'?sn:liq*5;st.fallen=st.cond=='snow'?sn:liq;Object.assign(st,{scene:cfg.scene,pile:cfg.pile,anim:cfg.anim})}
+st.amt=st.cond=='snow'?sn:liq*5;st.fallen=st.cond=='snow'?sn:liq;{const code=c.weather_code,k=h.time.findIndex(t=>t+HR>now());Object.assign(st,{gust:c.wind_gusts_10m||0,ice:[56,57,66,67].includes(code),falling:[56,57,66,67].includes(code),heavy:code==75||code==86||(h.snowfall[k]||0)>=0.5,depth:(h.snow_depth[k]||0)*(D0.hourly_units?.snow_depth=='ft'?12:39.37)})}Object.assign(st,{scene:cfg.scene,pile:cfg.pile,anim:cfg.anim})}
 function outlook(){const h=D0.hourly,end=D0.daily.time.find(t=>t>now())||now()+86400;const wet=[];let sn=0,liq=0,g=0;h.time.forEach((t,i)=>{if(t+HR<now()||t>=end)return;g=Math.max(g,h.wind_gusts_10m[i]||0);if(h.precipitation[i]>0.003){wet.push(i);sn+=h.snowfall[i]||0;liq+=h.precipitation[i]}});
 let s=wet.length?`${sn>0?'Snow':'Rain'} at times from ${hr(h.time[wet[0]])} to ${hr(h.time[wet[wet.length-1]]+HR)}. About ${sn>0?sn.toFixed(1)+' in of snow':liq.toFixed(2)+' in of rain'} still to come.`:'Dry for the rest of today.';if(g>=30)s+=` Gusts up to ${Math.round(g)} mph.`;return s}
 
@@ -235,7 +243,7 @@ Storms:()=>top_()+`<h1>Storms</h1><div class="card"><div id="map" class="map" st
 Forecast:()=>top_()+`<h1>Forecast</h1>${calendar()}${graphs()}<div class="card">${dayRows(0,7)}</div><div class="card"><div class="dim">Days 8–14 · low confidence</div>${dayRows(7,14)}</div><div class="card"><div class="dim">Possible storms</div>${upcoming().map(s=>`<div class="row"><span>${day(s.start)} · ${s.kind}</span><button data-go="Storms">Track</button></div>`).join('')||'None in the forecast.'}</div>`,
 Alerts:()=>top_()+'<h1>Alerts</h1>'+alertCards()+'<div class="dim">National Weather Service alerts, US only.</div>',
 Places:()=>`<button data-go="Now">${I('arrow-left')} Back</button><h1>Locations</h1><form id="find" class="top"><label for="q" hidden>City or ZIP</label><input id="q" placeholder="City or ZIP" style="flex:1;min-width:0"><button>Search</button></form><div id="list"></div>`,
-Settings:()=>`<button data-go="Now">${I('arrow-left')} Back</button><h1>Settings</h1><div class="card">${check('scene','Seasonal scene',cfg.scene)+check('pile','Snow and rain pile-up',cfg.pile)+check('anim','Weather animations',cfg.anim)}</div><div class="dim">Data: Open-Meteo, National Weather Service, Iowa Environmental Mesonet, Natural Earth.</div>`};
+Settings:()=>`<button data-go="Now">${I('arrow-left')} Back</button><h1>Settings</h1><div class="card">${check('scene','Seasonal tree',cfg.scene)+check('pile','Snow and rain pile-up',cfg.pile)+check('anim','Weather animations',cfg.anim)}</div><div class="dim">Data: Open-Meteo, National Weather Service, Iowa Environmental Mesonet, Natural Earth.</div>`};
 function list(){const row=(p,i,src)=>`<div class="row"><button style="flex:1;text-align:left" data-pick="${src}:${i}">${esc(p.name)}</button><button data-star="${src}:${i}" aria-pressed="${cfg.saved.some(s=>s.name==p.name)}" aria-label="Save">${I('star')}</button></div>`;
 $('list').innerHTML=(found.length?'<div class="dim">Results</div>'+found.map((p,i)=>row(p,i,'f')).join(''):'')+`<div class="row"><button style="flex:1;text-align:left" data-pick="gps">${I('current-location')} Current location</button></div>`+cfg.saved.map((p,i)=>row(p,i,'s')).join('')}
 
